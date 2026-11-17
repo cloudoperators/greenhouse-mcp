@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: 2026 SAP SE or an SAP affiliate company and Greenhouse contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package tools
+
+import (
+	"fmt"
+
+	"github.com/go-logr/logr"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func RegisterTools(log logr.Logger, server *mcp.Server, apiServer string) error {
+	greenhouse, err := NewGreenhouse(log, apiServer)
+	if err != nil {
+		return fmt.Errorf("initializing greenhouse client: %w", err)
+	}
+
+	registerToolHandlers(server, greenhouse)
+	return nil
+}
+
+func registerToolHandlers(server *mcp.Server, greenhouse *Greenhouse) {
+	mcp.AddTool(server, clusterTool(), greenhouse.getCluster)
+}

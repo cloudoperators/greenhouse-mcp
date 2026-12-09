@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	greenhousemetav1alpha1 "github.com/cloudoperators/greenhouse/api/meta/v1alpha1"
 	greenhousev1alpha1 "github.com/cloudoperators/greenhouse/api/v1alpha1"
@@ -191,6 +192,150 @@ func TestGetCluster(t *testing.T) {
 			}
 			if tt.checkManagedFieldGone {
 				assert.NotContains(t, text, "managedFields")
+			}
+		})
+	}
+}
+
+// clusterForDebug returns a Get Run callback that fills a Cluster with the given
+// annotations, kubernetes version, bearer token expiry, and nodes.
+func clusterForDebug(name, namespace string, annotations map[string]string, k8sVersion string, tokenExpiry metav1.Time, nodes *greenhousev1alpha1.Nodes) func(context.Context, client.ObjectKey, client.Object, ...client.GetOption) {
+	return func(_ context.Context, _ client.ObjectKey, obj client.Object, _ ...client.GetOption) {
+		cluster, ok := obj.(*greenhousev1alpha1.Cluster)
+		if !ok {
+			return
+		}
+		cluster.ObjectMeta = metav1.ObjectMeta{Name: name, Namespace: namespace, Annotations: annotations}
+		cluster.Status = greenhousev1alpha1.ClusterStatus{
+			KubernetesVersion:              k8sVersion,
+			BearerTokenExpirationTimestamp: tokenExpiry,
+			Nodes:                          nodes,
+		}
+	}
+}
+
+// expectNoEvents sets up the event List call to return an empty list.
+func expectNoEvents(mc *mocks.MockClient) {
+	mc.EXPECT().
+		List(mock.Anything, mock.AnythingOfType("*v1.EventList"), mock.Anything, mock.Anything).
+		Return(nil).Once()
+}
+
+func TestDebugCluster(t *testing.T) {
+	expiry := metav1.NewTime(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC))
+
+	tests := []struct {
+		name        string
+		args        GetArgs
+		setup       func(mc *mocks.MockClient)
+		wantErr     string
+		wantJSON    []string // substrings expected in result text
+		wantNotJSON []string // substrings that must NOT appear
+	}{
+		{
+			name: "cluster fetch failure is reported in the report, not as error",
+			args: GetArgs{Name: "missing-cluster", Namespace: "my-org"},
+			setup: func(mc *mocks.MockClient) {
+				mc.EXPECT().
+					Get(mock.Anything, client.ObjectKey{Name: "missing-cluster", Namespace: "my-org"}, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
+					Return(errors.New("not found")).Once()
+				expectNoEvents(mc)
+			},
+			wantJSON: []string{`"type": "FetchError"`, `"status": "Error"`, "not found"},
+		},
+		{
+			name: "oidc without workload identity reports bearer token expiry",
+			args: GetArgs{Name: "oidc-cluster", Namespace: "my-org"},
+			setup: func(mc *mocks.MockClient) {
+				mc.EXPECT().
+					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
+					Run(clusterForDebug("oidc-cluster", "my-org",
+						map[string]string{"greenhouse.sap/cluster-connectivity": "oidc"},
+						"v1.30.0", expiry, nil)).
+					Return(nil).Once()
+				expectNoEvents(mc)
+			},
+			wantJSON:    []string{`"onboardingType": "oidc"`, `"bearerTokenExpiry": "2027-01-01T00:00:00Z"`},
+			wantNotJSON: []string{"workload-identity"},
+		},
+		{
+			name: "oidc with workload identity omits bearer token expiry",
+			args: GetArgs{Name: "wi-cluster", Namespace: "my-org"},
+			setup: func(mc *mocks.MockClient) {
+				mc.EXPECT().
+					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
+					Run(clusterForDebug("wi-cluster", "my-org",
+						map[string]string{
+							"greenhouse.sap/cluster-connectivity": "oidc",
+							"greenhouse.sap/workload-identity":    "true",
+						},
+						"v1.30.0", expiry, nil)).
+					Return(nil).Once()
+				expectNoEvents(mc)
+			},
+			wantJSON:    []string{`"onboardingType": "oidc+workload-identity"`},
+			wantNotJSON: []string{"bearerTokenExpiry"},
+		},
+		{
+			name: "kubeconfig onboarding type",
+			args: GetArgs{Name: "kc-cluster", Namespace: "my-org"},
+			setup: func(mc *mocks.MockClient) {
+				mc.EXPECT().
+					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
+					Run(clusterForDebug("kc-cluster", "my-org",
+						map[string]string{"greenhouse.sap/cluster-connectivity": "kubeconfig"},
+						"v1.29.0", metav1.Time{}, nil)).
+					Return(nil).Once()
+				expectNoEvents(mc)
+			},
+			wantJSON:    []string{`"onboardingType": "kubeconfig"`},
+			wantNotJSON: []string{"bearerTokenExpiry"},
+		},
+		{
+			name: "node summary is included",
+			args: GetArgs{Name: "node-cluster", Namespace: "my-org"},
+			setup: func(mc *mocks.MockClient) {
+				mc.EXPECT().
+					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
+					Run(clusterForDebug("node-cluster", "my-org", nil, "v1.30.0", metav1.Time{},
+						&greenhousev1alpha1.Nodes{
+							Total: 5,
+							Ready: 4,
+							NotReady: []greenhousev1alpha1.NodeStatus{
+								{Name: "node-5", Message: "NetworkUnavailable"},
+							},
+						})).
+					Return(nil).Once()
+				expectNoEvents(mc)
+			},
+			wantJSON: []string{`"total": 5`, `"ready": 4`, `"name": "node-5"`, "NetworkUnavailable"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g, mc := newTestGreenhouse(t)
+			tt.setup(mc)
+
+			result, _, err := g.debugCluster(context.Background(), &mcp.CallToolRequest{}, tt.args)
+
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				assert.Nil(t, result)
+				return
+			}
+
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			require.Len(t, result.Content, 1)
+			text := result.Content[0].(*mcp.TextContent).Text
+
+			for _, want := range tt.wantJSON {
+				assert.Contains(t, text, want)
+			}
+			for _, notWant := range tt.wantNotJSON {
+				assert.NotContains(t, text, notWant)
 			}
 		})
 	}

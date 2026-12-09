@@ -5,6 +5,18 @@ package tools
 
 import "github.com/modelcontextprotocol/go-sdk/mcp"
 
+func schemaTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:  "get_schema",
+		Title: "Get Greenhouse Resource Schema",
+		Description: `Returns the OpenAPI v3 schema (all served versions) for any custom resource in the greenhouse.sap group.
+Accepts 'kind' as the lowercase plural resource name (e.g. the plural of the resource you are working with).
+Call this when generating or editing a resource: read the schema to learn required fields, types, enums, and defaults so the authored manifest matches the cluster's actual CRD version.
+You do NOT need the schema to read existing resources — get_* output is self-describing. Only fetch the schema when producing or modifying a spec, or when a field's meaning or allowed values is genuinely unclear.`,
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
+	}
+}
+
 func clusterTool() *mcp.Tool {
 	return &mcp.Tool{
 		Name:  "get_cluster",

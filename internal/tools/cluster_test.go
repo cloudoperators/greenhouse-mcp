@@ -199,13 +199,13 @@ func TestGetCluster(t *testing.T) {
 
 // clusterForDebug returns a Get Run callback that fills a Cluster with the given
 // annotations, kubernetes version, bearer token expiry, and nodes.
-func clusterForDebug(name, namespace string, annotations map[string]string, k8sVersion string, tokenExpiry metav1.Time, nodes *greenhousev1alpha1.Nodes) func(context.Context, client.ObjectKey, client.Object, ...client.GetOption) {
+func clusterForDebug(name string, annotations map[string]string, k8sVersion string, tokenExpiry metav1.Time, nodes *greenhousev1alpha1.Nodes) func(context.Context, client.ObjectKey, client.Object, ...client.GetOption) {
 	return func(_ context.Context, _ client.ObjectKey, obj client.Object, _ ...client.GetOption) {
 		cluster, ok := obj.(*greenhousev1alpha1.Cluster)
 		if !ok {
 			return
 		}
-		cluster.ObjectMeta = metav1.ObjectMeta{Name: name, Namespace: namespace, Annotations: annotations}
+		cluster.ObjectMeta = metav1.ObjectMeta{Name: name, Namespace: "my-org", Annotations: annotations}
 		cluster.Status = greenhousev1alpha1.ClusterStatus{
 			KubernetesVersion:              k8sVersion,
 			BearerTokenExpirationTimestamp: tokenExpiry,
@@ -249,7 +249,7 @@ func TestDebugCluster(t *testing.T) {
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
-					Run(clusterForDebug("oidc-cluster", "my-org",
+					Run(clusterForDebug("oidc-cluster",
 						map[string]string{"greenhouse.sap/cluster-connectivity": "oidc"},
 						"v1.30.0", expiry, nil)).
 					Return(nil).Once()
@@ -264,7 +264,7 @@ func TestDebugCluster(t *testing.T) {
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
-					Run(clusterForDebug("wi-cluster", "my-org",
+					Run(clusterForDebug("wi-cluster",
 						map[string]string{
 							"greenhouse.sap/cluster-connectivity": "oidc",
 							"greenhouse.sap/workload-identity":    "true",
@@ -282,7 +282,7 @@ func TestDebugCluster(t *testing.T) {
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
-					Run(clusterForDebug("kc-cluster", "my-org",
+					Run(clusterForDebug("kc-cluster",
 						map[string]string{"greenhouse.sap/cluster-connectivity": "kubeconfig"},
 						"v1.29.0", metav1.Time{}, nil)).
 					Return(nil).Once()
@@ -297,7 +297,7 @@ func TestDebugCluster(t *testing.T) {
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
-					Run(clusterForDebug("node-cluster", "my-org", nil, "v1.30.0", metav1.Time{},
+					Run(clusterForDebug("node-cluster", nil, "v1.30.0", metav1.Time{},
 						&greenhousev1alpha1.Nodes{
 							Total: 5,
 							Ready: 4,

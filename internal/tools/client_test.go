@@ -8,16 +8,19 @@ import (
 
 	"github.com/go-logr/logr"
 
+	"github.com/cloudoperators/greenhouse-mcp/internal/klient"
 	"github.com/cloudoperators/greenhouse-mcp/internal/mocks"
 )
 
-// newTestGreenhouse creates a Greenhouse backed by the given mock client.
+// newTestGreenhouse creates a Greenhouse backed by the given mock client, with
+// the standard Greenhouse kinds registered so schema lookups resolve.
 func newTestGreenhouse(t *testing.T) (*Greenhouse, *mocks.MockClient) {
 	t.Helper()
 	mockClient := mocks.NewMockClient(t)
 	greenhouse := &Greenhouse{
-		Client: mockClient,
-		log:    logr.Discard(),
+		Client: klient.NewTestClient(mockClient, logr.Discard(),
+			"clusters", "catalogs", "plugins", "plugindefinitions"),
+		log: logr.Discard(),
 	}
 	return greenhouse, mockClient
 }

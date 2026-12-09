@@ -25,4 +25,5 @@ func registerToolHandlers(server *mcp.Server, greenhouse *Greenhouse) {
 	mcp.AddTool(server, debugClusterTool(), greenhouse.debugCluster)
 	mcp.AddTool(server, catalogTool(), greenhouse.getCatalog)
 	mcp.AddTool(server, listCatalogsTool(), greenhouse.listCatalogs)
+	mcp.AddTool(server, schemaTool(), greenhouse.getSchema)
 }

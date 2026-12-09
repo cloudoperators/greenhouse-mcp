@@ -22,8 +22,13 @@ func RegisterTools(log logr.Logger, server *mcp.Server, apiServer string) error 
 
 func registerToolHandlers(server *mcp.Server, greenhouse *Greenhouse) {
 	mcp.AddTool(server, clusterTool(), greenhouse.getCluster)
+	mcp.AddTool(server, listClustersTool(), greenhouse.listClusters)
 	mcp.AddTool(server, debugClusterTool(), greenhouse.debugCluster)
 	mcp.AddTool(server, catalogTool(), greenhouse.getCatalog)
 	mcp.AddTool(server, listCatalogsTool(), greenhouse.listCatalogs)
+	mcp.AddTool(server, debugCatalogTool(), greenhouse.debugCatalog)
+	mcp.AddTool(server, pluginDefinitionTool(), greenhouse.getPluginDefinition)
+	mcp.AddTool(server, listPluginDefinitionsTool(), greenhouse.listPluginDefinitions)
+	mcp.AddTool(server, debugPluginDefinitionTool(), greenhouse.debugPluginDefinition)
 	mcp.AddTool(server, schemaTool(), greenhouse.getSchema)
 }

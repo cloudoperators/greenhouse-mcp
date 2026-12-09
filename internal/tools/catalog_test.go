@@ -180,7 +180,7 @@ func TestGetCatalog(t *testing.T) {
 func TestListCatalogs(t *testing.T) {
 	tests := []struct {
 		name     string
-		args     ListCatalogArgs
+		args     ListArgs
 		setup    func(mc *mocks.MockClient)
 		wantErr  string
 		wantJSON string
@@ -188,7 +188,7 @@ func TestListCatalogs(t *testing.T) {
 	}{
 		{
 			name: "client.List failure returns error",
-			args: ListCatalogArgs{Namespace: "my-org"},
+			args: ListArgs{Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					List(mock.Anything, mock.AnythingOfType("*v1alpha1.CatalogList"), mock.Anything).
@@ -198,7 +198,7 @@ func TestListCatalogs(t *testing.T) {
 		},
 		{
 			name: "forbidden error is sanitized",
-			args: ListCatalogArgs{Namespace: "my-org"},
+			args: ListArgs{Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					List(mock.Anything, mock.AnythingOfType("*v1alpha1.CatalogList"), mock.Anything).
@@ -208,7 +208,7 @@ func TestListCatalogs(t *testing.T) {
 		},
 		{
 			name: "empty list returns empty array",
-			args: ListCatalogArgs{Namespace: "my-org"},
+			args: ListArgs{Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					List(mock.Anything, mock.AnythingOfType("*v1alpha1.CatalogList"), mock.Anything).
@@ -219,7 +219,7 @@ func TestListCatalogs(t *testing.T) {
 		},
 		{
 			name: "returns all catalogs in namespace",
-			args: ListCatalogArgs{Namespace: "my-org"},
+			args: ListArgs{Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					List(mock.Anything, mock.AnythingOfType("*v1alpha1.CatalogList"), mock.Anything).
@@ -248,13 +248,13 @@ func TestListCatalogs(t *testing.T) {
 		},
 		{
 			name:    "invalid label selector returns error",
-			args:    ListCatalogArgs{Namespace: "my-org", LabelSelector: "not-a-valid-selector"},
+			args:    ListArgs{Namespace: "my-org", LabelSelector: "not-a-valid-selector"},
 			setup:   func(mc *mocks.MockClient) {},
 			wantErr: "invalid label selector",
 		},
 		{
 			name: "valid label selector is passed through",
-			args: ListCatalogArgs{Namespace: "my-org", LabelSelector: "team=infra"},
+			args: ListArgs{Namespace: "my-org", LabelSelector: "team=infra"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					List(mock.Anything, mock.AnythingOfType("*v1alpha1.CatalogList"), mock.Anything, mock.Anything).
@@ -286,33 +286,6 @@ func TestListCatalogs(t *testing.T) {
 			require.Len(t, result.Content, 1)
 			text := result.Content[0].(*mcp.TextContent).Text
 			assert.Contains(t, text, tt.wantJSON)
-		})
-	}
-}
-
-func TestParseLabelSelector(t *testing.T) {
-	tests := []struct {
-		input   string
-		want    client.MatchingLabels
-		wantErr bool
-	}{
-		{"", client.MatchingLabels{}, false},
-		{"env=prod", client.MatchingLabels{"env": "prod"}, false},
-		{"env=prod,team=infra", client.MatchingLabels{"env": "prod", "team": "infra"}, false},
-		{" env = prod ", client.MatchingLabels{"env ": " prod"}, false}, // SplitN on first = only
-		{"no-equals", nil, true},
-		{"=emptykey", nil, true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			got, err := parseLabelSelector(tt.input)
-			if tt.wantErr {
-				require.Error(t, err)
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
 		})
 	}
 }

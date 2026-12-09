@@ -135,6 +135,10 @@ lint-config: golangci-lint ## Verify golangci-lint linter configuration
 license:
 	$(CONTAINER_TOOL) run --rm -v $(shell pwd):/github/workspace $(IMG_LICENSE_EYE) -c .github/licenserc.yaml header fix
 
+.PHONY: license-check
+license-check:
+	$(CONTAINER_TOOL) run --rm -v $(shell pwd):/github/workspace $(IMG_LICENSE_EYE) -c .github/licenserc.yaml header check
+
 .PHONY: mockery
 mockery: ## Generate mocks using mockery.
 	mockery

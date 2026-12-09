@@ -23,6 +23,13 @@ type GetArgs struct {
 	Namespace string `json:"namespace" jsonschema:"namespace the resource lives in (the Greenhouse organization)"`
 }
 
+// ListArgs holds the namespace and optional label selector common to all
+// list tool calls.
+type ListArgs struct {
+	Namespace     string `json:"namespace" jsonschema:"Greenhouse organization (namespace) to list resources in"`
+	LabelSelector string `json:"labelSelector,omitempty" jsonschema:"optional label selector in key=value format, multiple pairs comma-separated (e.g. env=prod,team=infra)"`
+}
+
 // SchemaArgs selects which Greenhouse CRD schema to return.
 type SchemaArgs struct {
 	Kind string `json:"kind" jsonschema:"the lowercase plural resource name of a custom resource in the greenhouse.sap group"`

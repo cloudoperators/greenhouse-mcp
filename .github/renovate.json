@@ -2,8 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "assigneesFromCodeOwners": true,
   "extends": [
-    "config:recommended",
-    "helpers:pinGitHubActionDigestsToSemver"
+    "config:recommended"
   ],
   "constraints": {
     "go": "1.27"
@@ -38,15 +37,10 @@
   ],
   "packageRules": [
     {
-      "groupName": "Github Actions updates",
-      "groupSlug": "github-actions",
       "matchManagers": [
         "github-actions"
       ],
-      "extends": [
-        "helpers:pinGitHubActionDigests"
-      ],
-      "minimumReleaseAge": "14 days"
+      "enabled": false
     },
     {
       "groupName": "golang",

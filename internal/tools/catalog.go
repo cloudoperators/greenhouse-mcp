@@ -11,6 +11,8 @@ import (
 	greenhousev1alpha1 "github.com/cloudoperators/greenhouse/api/v1alpha1"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/cloudoperators/greenhouse-mcp/internal/utils"
 )
 
 // ListCatalogArgs holds the arguments for listing Catalog resources.
@@ -24,7 +26,7 @@ func parseLabelSelector(selector string) (client.MatchingLabels, error) {
 	if selector == "" {
 		return labels, nil
 	}
-	for _, pair := range strings.Split(selector, ",") {
+	for pair := range strings.SplitSeq(selector, ",") {
 		parts := strings.SplitN(strings.TrimSpace(pair), "=", 2)
 		if len(parts) != 2 || parts[0] == "" {
 			return nil, fmt.Errorf("invalid label selector %q: expected key=value", pair)
@@ -39,15 +41,15 @@ func (g *Greenhouse) getCatalog(ctx context.Context, _ *mcp.CallToolRequest, arg
 	key := client.ObjectKey{Name: args.Name, Namespace: args.Namespace}
 	if err := g.Get(ctx, key, catalog); err != nil {
 		g.log.Error(err, "failed to get catalog", "name", args.Name, "namespace", args.Namespace)
-		return nil, nil, kubeErr(err)
+		return nil, nil, utils.KubeErr(err)
 	}
 
 	catalog.SetManagedFields(nil)
-	cleanAnnotations(catalog)
+	utils.CleanAnnotations(catalog)
 
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
-			&mcp.TextContent{Text: MarshalToJSON(catalog)},
+			&mcp.TextContent{Text: utils.MarshalToJSON(catalog)},
 		},
 	}, nil, nil
 }
@@ -66,12 +68,12 @@ func (g *Greenhouse) listCatalogs(ctx context.Context, _ *mcp.CallToolRequest, a
 
 	if err := g.List(ctx, list, listOpts...); err != nil {
 		g.log.Error(err, "failed to list catalogs", "namespace", args.Namespace)
-		return nil, nil, kubeErr(err)
+		return nil, nil, utils.KubeErr(err)
 	}
 
 	for i := range list.Items {
 		list.Items[i].SetManagedFields(nil)
-		cleanAnnotations(&list.Items[i])
+		utils.CleanAnnotations(&list.Items[i])
 	}
 
 	items := list.Items
@@ -81,7 +83,7 @@ func (g *Greenhouse) listCatalogs(ctx context.Context, _ *mcp.CallToolRequest, a
 
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
-			&mcp.TextContent{Text: MarshalToJSON(items)},
+			&mcp.TextContent{Text: utils.MarshalToJSON(items)},
 		},
 	}, nil, nil
 }

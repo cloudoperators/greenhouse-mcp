@@ -15,6 +15,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/fields"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/cloudoperators/greenhouse-mcp/internal/utils"
 )
 
 const (
@@ -80,7 +82,7 @@ func (d *clusterDebugger) withCluster(ctx context.Context, name, namespace strin
 			Name:      name,
 			Namespace: namespace,
 			Conditions: []statusCondition{
-				{Type: conditionTypeFetch, Status: statusError, Message: kubeErr(err).Error()},
+				{Type: conditionTypeFetch, Status: statusError, Message: utils.KubeErr(err).Error()},
 			},
 		}
 		return d
@@ -180,15 +182,15 @@ func (g *Greenhouse) getCluster(ctx context.Context, _ *mcp.CallToolRequest, arg
 	key := client.ObjectKey{Name: args.Name, Namespace: args.Namespace}
 	if err := g.Get(ctx, key, cluster); err != nil {
 		g.log.Error(err, "failed to get cluster", "name", args.Name, "namespace", args.Namespace)
-		return nil, nil, kubeErr(err)
+		return nil, nil, utils.KubeErr(err)
 	}
 
 	cluster.SetManagedFields(nil)
-	cleanAnnotations(cluster)
+	utils.CleanAnnotations(cluster)
 
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
-			&mcp.TextContent{Text: MarshalToJSON(cluster)},
+			&mcp.TextContent{Text: utils.MarshalToJSON(cluster)},
 		},
 	}, nil, nil
 }
@@ -201,7 +203,7 @@ func (g *Greenhouse) debugCluster(ctx context.Context, _ *mcp.CallToolRequest, a
 
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
-			&mcp.TextContent{Text: MarshalToJSON(report)},
+			&mcp.TextContent{Text: utils.MarshalToJSON(report)},
 		},
 	}, nil, nil
 }

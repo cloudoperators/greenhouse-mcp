@@ -22,4 +22,6 @@ func RegisterTools(log logr.Logger, server *mcp.Server, apiServer string) error 
 
 func registerToolHandlers(server *mcp.Server, greenhouse *Greenhouse) {
 	mcp.AddTool(server, clusterTool(), greenhouse.getCluster)
+	mcp.AddTool(server, catalogTool(), greenhouse.getCatalog)
+	mcp.AddTool(server, listCatalogsTool(), greenhouse.listCatalogs)
 }

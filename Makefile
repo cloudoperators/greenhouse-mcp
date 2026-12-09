@@ -151,11 +151,11 @@ action-build: build-mcp-greenhouse
 build: fmt vet build-mcp-greenhouse ## Build all binaries.
 
 build-%:
-	go build -ldflags "-s -w -X main.serverVer=$(VERSION) -X main.gitCommit=$(GIT_COMMIT)" -o bin/$* ./cmd/$*/
+	go build -ldflags "-s -w -X main.serverVer=$(VERSION) -X main.gitCommit=$(GIT_COMMIT)" -o bin/$* ./cmd/
 
 .PHONY: run
 run: fmt vet ## Run mcp-greenhouse from your host.
-	go run ./cmd/mcp-greenhouse/
+	go run ./cmd/
 
 # If you wish to build the image targeting other platforms you can use the --platform flag.
 # (i.e. docker build --platform linux/arm64). However, you must enable docker buildKit for it.

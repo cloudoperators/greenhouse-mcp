@@ -15,3 +15,26 @@ Use this to check cluster health, connectivity, Kubernetes version, or node inve
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
 	}
 }
+
+func catalogTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:  "get_catalog",
+		Title: "Get Greenhouse Catalog",
+		Description: `Retrieves a Greenhouse Catalog resource by name and namespace. A Catalog defines the Git repository sources from which PluginDefinitions are resolved into the organization.
+Returns JSON with spec.sources (repository URLs, resource glob paths, git ref branch/tag/SHA, per-PluginDefinition overrides with alias, chart repository override, and optionsOverride), status.inventory (resolved PluginDefinitions per source with readiness), and status conditions.
+If a PluginDefinition carries the label 'greenhouse.sap/catalog', call this tool with that label value as the catalog name to understand which sources manage it, which git ref is pinned, and what option defaults or repository overrides are active.
+Requires 'name' (catalog name) and 'namespace' (Greenhouse organization).`,
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
+	}
+}
+
+func listCatalogsTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:  "list_catalogs",
+		Title: "List Greenhouse Catalogs",
+		Description: `Lists all Greenhouse Catalog resources in a namespace. Returns a JSON array where each item contains spec.sources (repository URLs, resource paths, git refs, overrides) and status conditions.
+Use this to discover all catalogs in an organization or to find which catalog name to pass to get_catalog.
+Requires 'namespace' (Greenhouse organization). Optionally accepts 'labelSelector' as comma-separated key=value pairs (e.g. env=prod,team=infra).`,
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
+	}
+}

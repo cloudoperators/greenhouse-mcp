@@ -16,6 +16,17 @@ Use this to check cluster health, connectivity, Kubernetes version, or node inve
 	}
 }
 
+func debugClusterTool() *mcp.Tool {
+	return &mcp.Tool{
+		Name:  "debug_cluster",
+		Title: "Debug Greenhouse Cluster",
+		Description: `Performs a comprehensive diagnostic of a Greenhouse Cluster in a single call.
+Returns: onboardingType (kubeconfig, oidc, or oidc+workload-identity — when workload identity is enabled Flux mints ServiceAccount tokens itself via a ConfigMap rather than a static bearer token), kubernetesVersion, bearerTokenExpiry (omitted for workload-identity clusters), node summary (total/ready/notReady with per-node messages), all status conditions (type, status, reason, message, lastTransitionTime), and recent Kubernetes events.
+Use this as the first tool when a user reports a cluster resource is not ready or a condition is false. Requires 'name' (cluster name) and 'namespace' (Greenhouse organization).`,
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
+	}
+}
+
 func catalogTool() *mcp.Tool {
 	return &mcp.Tool{
 		Name:  "get_catalog",

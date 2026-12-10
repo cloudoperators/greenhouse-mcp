@@ -8,9 +8,11 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	greenhousev1alpha1 "github.com/cloudoperators/greenhouse/api/v1alpha1"
 )
@@ -95,4 +97,31 @@ func TestCleanAnnotations(t *testing.T) {
 		CleanAnnotations(cluster)
 		assert.Equal(t, map[string]string{"team": "platform"}, cluster.GetAnnotations())
 	})
+}
+
+func TestParseLabelSelector(t *testing.T) {
+	tests := []struct {
+		input   string
+		want    client.MatchingLabels
+		wantErr bool
+	}{
+		{"", client.MatchingLabels{}, false},
+		{"env=prod", client.MatchingLabels{"env": "prod"}, false},
+		{"env=prod,team=infra", client.MatchingLabels{"env": "prod", "team": "infra"}, false},
+		{" env = prod ", client.MatchingLabels{"env ": " prod"}, false}, // SplitN on first = only
+		{"no-equals", nil, true},
+		{"=emptykey", nil, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			got, err := ParseLabelSelector(tt.input)
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }

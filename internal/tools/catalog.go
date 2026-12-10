@@ -5,8 +5,6 @@ package tools
 
 import (
 	"context"
-	"fmt"
-	"strings"
 
 	greenhousev1alpha1 "github.com/cloudoperators/greenhouse/api/v1alpha1"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -15,25 +13,18 @@ import (
 	"github.com/cloudoperators/greenhouse-mcp/internal/utils"
 )
 
-// ListCatalogArgs holds the arguments for listing Catalog resources.
-type ListCatalogArgs struct {
-	Namespace     string `json:"namespace" jsonschema:"Greenhouse organization to list catalogs in"`
-	LabelSelector string `json:"labelSelector,omitempty" jsonschema:"optional label selector in key=value format, multiple pairs comma-separated (e.g. env=prod,team=infra)"`
-}
-
-func parseLabelSelector(selector string) (client.MatchingLabels, error) {
-	labels := client.MatchingLabels{}
-	if selector == "" {
-		return labels, nil
-	}
-	for pair := range strings.SplitSeq(selector, ",") {
-		parts := strings.SplitN(strings.TrimSpace(pair), "=", 2)
-		if len(parts) != 2 || parts[0] == "" {
-			return nil, fmt.Errorf("invalid label selector %q: expected key=value", pair)
+// listOptions builds controller-runtime list options from a ListArgs, applying
+// the namespace and an optional label selector.
+func listOptions(args ListArgs) ([]client.ListOption, error) {
+	opts := []client.ListOption{client.InNamespace(args.Namespace)}
+	if args.LabelSelector != "" {
+		labels, err := utils.ParseLabelSelector(args.LabelSelector)
+		if err != nil {
+			return nil, err
 		}
-		labels[parts[0]] = parts[1]
+		opts = append(opts, labels)
 	}
-	return labels, nil
+	return opts, nil
 }
 
 func (g *Greenhouse) getCatalog(ctx context.Context, _ *mcp.CallToolRequest, args GetArgs) (*mcp.CallToolResult, any, error) {
@@ -54,19 +45,14 @@ func (g *Greenhouse) getCatalog(ctx context.Context, _ *mcp.CallToolRequest, arg
 	}, nil, nil
 }
 
-func (g *Greenhouse) listCatalogs(ctx context.Context, _ *mcp.CallToolRequest, args ListCatalogArgs) (*mcp.CallToolResult, any, error) {
-	list := &greenhousev1alpha1.CatalogList{}
-
-	listOpts := []client.ListOption{client.InNamespace(args.Namespace)}
-	if args.LabelSelector != "" {
-		labels, err := parseLabelSelector(args.LabelSelector)
-		if err != nil {
-			return nil, nil, err
-		}
-		listOpts = append(listOpts, labels)
+func (g *Greenhouse) listCatalogs(ctx context.Context, _ *mcp.CallToolRequest, args ListArgs) (*mcp.CallToolResult, any, error) {
+	opts, err := listOptions(args)
+	if err != nil {
+		return nil, nil, err
 	}
 
-	if err := g.List(ctx, list, listOpts...); err != nil {
+	list := &greenhousev1alpha1.CatalogList{}
+	if err := g.List(ctx, list, opts...); err != nil {
 		g.log.Error(err, "failed to list catalogs", "namespace", args.Namespace)
 		return nil, nil, utils.KubeErr(err)
 	}
@@ -84,6 +70,19 @@ func (g *Greenhouse) listCatalogs(ctx context.Context, _ *mcp.CallToolRequest, a
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
 			&mcp.TextContent{Text: utils.MarshalToJSON(items)},
+		},
+	}, nil, nil
+}
+
+func (g *Greenhouse) debugCatalog(ctx context.Context, _ *mcp.CallToolRequest, args GetArgs) (*mcp.CallToolResult, any, error) {
+	report := newPluginCatalogDebugger(g.Client, g.log).
+		forCatalog(ctx, args.Name, args.Namespace).
+		withSourceChains(ctx).
+		build()
+
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{
+			&mcp.TextContent{Text: utils.MarshalToJSON(report)},
 		},
 	}, nil, nil
 }

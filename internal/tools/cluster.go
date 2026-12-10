@@ -126,8 +126,8 @@ func (d *clusterDebugger) withCluster(ctx context.Context, name, namespace strin
 func (d *clusterDebugger) withEvents(ctx context.Context, name, namespace string) *clusterDebugger {
 	eventList := &corev1.EventList{}
 	fieldSelector := fields.AndSelectors(
-		fields.OneTermEqualSelector("involvedObject.name", name),
-		fields.OneTermEqualSelector("involvedObject.kind", "Cluster"),
+		fields.OneTermEqualSelector(utils.EventInvolvedObjectName, name),
+		fields.OneTermEqualSelector(utils.EventInvolvedObjectKind, utils.ClusterKind),
 	)
 	if err := d.client.List(ctx, eventList,
 		client.InNamespace(namespace),
@@ -191,6 +191,35 @@ func (g *Greenhouse) getCluster(ctx context.Context, _ *mcp.CallToolRequest, arg
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
 			&mcp.TextContent{Text: utils.MarshalToJSON(cluster)},
+		},
+	}, nil, nil
+}
+
+func (g *Greenhouse) listClusters(ctx context.Context, _ *mcp.CallToolRequest, args ListArgs) (*mcp.CallToolResult, any, error) {
+	opts, err := listOptions(args)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	list := &greenhousev1alpha1.ClusterList{}
+	if err := g.List(ctx, list, opts...); err != nil {
+		g.log.Error(err, "failed to list clusters", "namespace", args.Namespace)
+		return nil, nil, utils.KubeErr(err)
+	}
+
+	for i := range list.Items {
+		list.Items[i].SetManagedFields(nil)
+		utils.CleanAnnotations(&list.Items[i])
+	}
+
+	items := list.Items
+	if items == nil {
+		items = []greenhousev1alpha1.Cluster{}
+	}
+
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{
+			&mcp.TextContent{Text: utils.MarshalToJSON(items)},
 		},
 	}, nil, nil
 }

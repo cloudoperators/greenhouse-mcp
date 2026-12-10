@@ -340,3 +340,111 @@ func TestDebugCluster(t *testing.T) {
 		})
 	}
 }
+
+// populateClusterList returns a List Run callback that fills in the ClusterList.
+func populateClusterList(items []greenhousev1alpha1.Cluster) func(context.Context, client.ObjectList, ...client.ListOption) {
+	return func(_ context.Context, obj client.ObjectList, _ ...client.ListOption) {
+		list, ok := obj.(*greenhousev1alpha1.ClusterList)
+		if !ok {
+			return
+		}
+		list.Items = items
+	}
+}
+
+func TestListClusters(t *testing.T) {
+	tests := []struct {
+		name     string
+		args     ListArgs
+		setup    func(mc *mocks.MockClient)
+		wantErr  string
+		wantJSON string
+	}{
+		{
+			name: "client.List failure returns error",
+			args: ListArgs{Namespace: "my-org"},
+			setup: func(mc *mocks.MockClient) {
+				mc.EXPECT().
+					List(mock.Anything, mock.AnythingOfType("*v1alpha1.ClusterList"), mock.Anything).
+					Return(errors.New("api unavailable")).Once()
+			},
+			wantErr: "api unavailable",
+		},
+		{
+			name: "forbidden error is sanitized",
+			args: ListArgs{Namespace: "my-org"},
+			setup: func(mc *mocks.MockClient) {
+				mc.EXPECT().
+					List(mock.Anything, mock.AnythingOfType("*v1alpha1.ClusterList"), mock.Anything).
+					Return(apierrors.NewForbidden(schema.GroupResource{Group: "greenhouse.sap", Resource: "clusters"}, "", errors.New("denied"))).Once()
+			},
+			wantErr: "permission denied",
+		},
+		{
+			name: "empty list returns empty array",
+			args: ListArgs{Namespace: "my-org"},
+			setup: func(mc *mocks.MockClient) {
+				mc.EXPECT().
+					List(mock.Anything, mock.AnythingOfType("*v1alpha1.ClusterList"), mock.Anything).
+					Run(populateClusterList(nil)).
+					Return(nil).Once()
+			},
+			wantJSON: "[]",
+		},
+		{
+			name: "returns all clusters in namespace",
+			args: ListArgs{Namespace: "my-org"},
+			setup: func(mc *mocks.MockClient) {
+				mc.EXPECT().
+					List(mock.Anything, mock.AnythingOfType("*v1alpha1.ClusterList"), mock.Anything).
+					Run(populateClusterList([]greenhousev1alpha1.Cluster{
+						{ObjectMeta: metav1.ObjectMeta{Name: "cluster-a", Namespace: "my-org"}},
+						{ObjectMeta: metav1.ObjectMeta{Name: "cluster-b", Namespace: "my-org"}},
+					})).
+					Return(nil).Once()
+			},
+			wantJSON: `"cluster-a"`,
+		},
+		{
+			name:    "invalid label selector returns error",
+			args:    ListArgs{Namespace: "my-org", LabelSelector: "not-a-valid-selector"},
+			setup:   func(mc *mocks.MockClient) {},
+			wantErr: "invalid label selector",
+		},
+		{
+			name: "valid label selector is passed through",
+			args: ListArgs{Namespace: "my-org", LabelSelector: "region=eu"},
+			setup: func(mc *mocks.MockClient) {
+				mc.EXPECT().
+					List(mock.Anything, mock.AnythingOfType("*v1alpha1.ClusterList"), mock.Anything, mock.Anything).
+					Run(populateClusterList([]greenhousev1alpha1.Cluster{
+						{ObjectMeta: metav1.ObjectMeta{Name: "eu-cluster", Namespace: "my-org", Labels: map[string]string{"region": "eu"}}},
+					})).
+					Return(nil).Once()
+			},
+			wantJSON: `"eu-cluster"`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g, mc := newTestGreenhouse(t)
+			tt.setup(mc)
+
+			result, _, err := g.listClusters(context.Background(), &mcp.CallToolRequest{}, tt.args)
+
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				assert.Nil(t, result)
+				return
+			}
+
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			require.Len(t, result.Content, 1)
+			text := result.Content[0].(*mcp.TextContent).Text
+			assert.Contains(t, text, tt.wantJSON)
+		})
+	}
+}

@@ -6,10 +6,49 @@ package utils
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 
+	"github.com/cloudoperators/greenhouse/pkg/lifecycle"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
+
+const (
+	CatalogKind = "Catalog"
+	ClusterKind = "Cluster"
+)
+
+const (
+	EventInvolvedObjectName = "involvedObject.name"
+	EventInvolvedObjectKind = "involvedObject.kind"
+)
+
+const (
+	ChartNotFoundSignature    = "not found"
+	ChartDeniedSignature      = "denied"
+	ChartMissingRepoSignature = "repository does not exist"
+)
+
+const ChartGarbageCollectedHint = "Chart was replicated previously but the registry mirror can no longer serve it (likely garbage-collected after inactivity). " +
+	"Trigger re-replication by annotating the PluginDefinition with " + lifecycle.ReconcileAnnotation + " set to the current timestamp."
+
+// ParseLabelSelector parses a comma-separated "key=value" selector string into
+// client.MatchingLabels. An empty selector yields an empty (match-all) set.
+func ParseLabelSelector(selector string) (client.MatchingLabels, error) {
+	labels := client.MatchingLabels{}
+	if selector == "" {
+		return labels, nil
+	}
+	for pair := range strings.SplitSeq(selector, ",") {
+		parts := strings.SplitN(strings.TrimSpace(pair), "=", 2)
+		if len(parts) != 2 || parts[0] == "" {
+			return nil, fmt.Errorf("invalid label selector %q: expected key=value", pair)
+		}
+		labels[parts[0]] = parts[1]
+	}
+	return labels, nil
+}
 
 // CleanAnnotations removes the kubectl.kubernetes.io/last-applied-configuration
 // annotation to avoid sending large, noisy blobs in tool responses.

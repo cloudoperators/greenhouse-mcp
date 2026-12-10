@@ -10,11 +10,8 @@ import (
 	greenhouseapis "github.com/cloudoperators/greenhouse/api"
 	greenhousemetav1alpha1 "github.com/cloudoperators/greenhouse/api/meta/v1alpha1"
 	greenhousev1alpha1 "github.com/cloudoperators/greenhouse/api/v1alpha1"
-	"github.com/cloudoperators/greenhouse/pkg/lifecycle"
-	kustomizev1 "github.com/fluxcd/kustomize-controller/api/v1"
 	fluxmeta "github.com/fluxcd/pkg/apis/meta"
 	sourcev1 "github.com/fluxcd/source-controller/api/v1"
-	sourcev2 "github.com/fluxcd/source-watcher/api/v2/v1beta1"
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
@@ -24,15 +21,6 @@ import (
 
 	"github.com/cloudoperators/greenhouse-mcp/internal/utils"
 )
-
-var newFluxObjectByKind = map[string]func() lifecycle.CatalogObject{
-	sourcev1.GitRepositoryKind:     func() lifecycle.CatalogObject { return &sourcev1.GitRepository{} },
-	sourcev1.ExternalArtifactKind:  func() lifecycle.CatalogObject { return &sourcev1.ExternalArtifact{} },
-	sourcev1.HelmRepositoryKind:    func() lifecycle.CatalogObject { return &sourcev1.HelmRepository{} },
-	sourcev1.HelmChartKind:         func() lifecycle.CatalogObject { return &sourcev1.HelmChart{} },
-	sourcev2.ArtifactGeneratorKind: func() lifecycle.CatalogObject { return &sourcev2.ArtifactGenerator{} },
-	kustomizev1.KustomizationKind:  func() lifecycle.CatalogObject { return &kustomizev1.Kustomization{} },
-}
 
 type fluxResourceStatus struct {
 	Kind         string       `json:"kind"`
@@ -152,7 +140,7 @@ func (d *pluginCatalogDebugger) build() debugReport {
 func (d *pluginCatalogDebugger) fetchFluxResourceStatus(ctx context.Context, kind, name, namespace string) fluxResourceStatus {
 	resource := fluxResourceStatus{Kind: kind, Name: name}
 
-	newObject, known := newFluxObjectByKind[kind]
+	newObject, known := utils.NewFluxObjectByKind[kind]
 	if !known {
 		return resource
 	}

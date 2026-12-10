@@ -44,7 +44,7 @@ func populateCluster(name, namespace string, accessMode greenhousev1alpha1.Clust
 func TestGetCluster(t *testing.T) {
 	tests := []struct {
 		name                  string
-		args                  GetArgs
+		args                  GetClusterArgs
 		setup                 func(mc *mocks.MockClient)
 		wantErr               string
 		wantJSON              string // substring expected in result text
@@ -54,7 +54,7 @@ func TestGetCluster(t *testing.T) {
 	}{
 		{
 			name: "client.Get failure returns error",
-			args: GetArgs{Name: "missing-cluster", Namespace: "my-org"},
+			args: GetClusterArgs{Name: "missing-cluster", Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					Get(mock.Anything, client.ObjectKey{Name: "missing-cluster", Namespace: "my-org"}, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
@@ -64,7 +64,7 @@ func TestGetCluster(t *testing.T) {
 		},
 		{
 			name: "forbidden error is sanitized",
-			args: GetArgs{Name: "secret-cluster", Namespace: "my-org"},
+			args: GetClusterArgs{Name: "secret-cluster", Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
@@ -74,7 +74,7 @@ func TestGetCluster(t *testing.T) {
 		},
 		{
 			name: "successful cluster retrieval",
-			args: GetArgs{Name: "my-cluster", Namespace: "my-org"},
+			args: GetClusterArgs{Name: "my-cluster", Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					Get(mock.Anything, client.ObjectKey{Name: "my-cluster", Namespace: "my-org"}, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
@@ -85,7 +85,7 @@ func TestGetCluster(t *testing.T) {
 		},
 		{
 			name: "status fields are present in output",
-			args: GetArgs{Name: "status-cluster", Namespace: "my-org"},
+			args: GetClusterArgs{Name: "status-cluster", Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
@@ -119,7 +119,7 @@ func TestGetCluster(t *testing.T) {
 		},
 		{
 			name: "annotations are cleaned",
-			args: GetArgs{Name: "annotated-cluster", Namespace: "my-org"},
+			args: GetClusterArgs{Name: "annotated-cluster", Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
@@ -142,7 +142,7 @@ func TestGetCluster(t *testing.T) {
 		},
 		{
 			name: "managed fields are cleared",
-			args: GetArgs{Name: "managed-cluster", Namespace: "my-org"},
+			args: GetClusterArgs{Name: "managed-cluster", Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					Get(mock.Anything, mock.Anything, mock.AnythingOfType("*v1alpha1.Cluster"), mock.Anything).
@@ -355,14 +355,14 @@ func populateClusterList(items []greenhousev1alpha1.Cluster) func(context.Contex
 func TestListClusters(t *testing.T) {
 	tests := []struct {
 		name     string
-		args     ListArgs
+		args     ListClusterArgs
 		setup    func(mc *mocks.MockClient)
 		wantErr  string
 		wantJSON string
 	}{
 		{
 			name: "client.List failure returns error",
-			args: ListArgs{Namespace: "my-org"},
+			args: ListClusterArgs{Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					List(mock.Anything, mock.AnythingOfType("*v1alpha1.ClusterList"), mock.Anything).
@@ -372,7 +372,7 @@ func TestListClusters(t *testing.T) {
 		},
 		{
 			name: "forbidden error is sanitized",
-			args: ListArgs{Namespace: "my-org"},
+			args: ListClusterArgs{Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					List(mock.Anything, mock.AnythingOfType("*v1alpha1.ClusterList"), mock.Anything).
@@ -382,7 +382,7 @@ func TestListClusters(t *testing.T) {
 		},
 		{
 			name: "empty list returns empty array",
-			args: ListArgs{Namespace: "my-org"},
+			args: ListClusterArgs{Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					List(mock.Anything, mock.AnythingOfType("*v1alpha1.ClusterList"), mock.Anything).
@@ -393,7 +393,7 @@ func TestListClusters(t *testing.T) {
 		},
 		{
 			name: "returns all clusters in namespace",
-			args: ListArgs{Namespace: "my-org"},
+			args: ListClusterArgs{Namespace: "my-org"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					List(mock.Anything, mock.AnythingOfType("*v1alpha1.ClusterList"), mock.Anything).
@@ -407,13 +407,13 @@ func TestListClusters(t *testing.T) {
 		},
 		{
 			name:    "invalid label selector returns error",
-			args:    ListArgs{Namespace: "my-org", LabelSelector: "not-a-valid-selector"},
+			args:    ListClusterArgs{Namespace: "my-org", LabelSelector: "not-a-valid-selector"},
 			setup:   func(mc *mocks.MockClient) {},
 			wantErr: "invalid label selector",
 		},
 		{
 			name: "valid label selector is passed through",
-			args: ListArgs{Namespace: "my-org", LabelSelector: "region=eu"},
+			args: ListClusterArgs{Namespace: "my-org", LabelSelector: "region=eu"},
 			setup: func(mc *mocks.MockClient) {
 				mc.EXPECT().
 					List(mock.Anything, mock.AnythingOfType("*v1alpha1.ClusterList"), mock.Anything, mock.Anything).

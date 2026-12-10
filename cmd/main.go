@@ -28,21 +28,18 @@ const (
 	healthzPath = "/healthz"
 	serviceName = "greenhouse-mcp"
 
-	flagGreenhouseAPIServer = "greenhouse-api-server"
-	flagBindAddress         = "app-bind-address"
+	flagBindAddress = "app-bind-address"
 
 	defaultBindAddress = "localhost"
 )
 
 var (
-	serverVer           = "dev"
-	gitCommit           = "unknown"
-	greenhouseAPIServer string
-	bindAddress         string
+	serverVer   = "dev"
+	gitCommit   = "unknown"
+	bindAddress string
 )
 
 func main() {
-	flag.StringVar(&greenhouseAPIServer, flagGreenhouseAPIServer, "", "URL of the Greenhouse API server")
 	flag.StringVar(&bindAddress, flagBindAddress, defaultBindAddress, "Address to bind the HTTP server to (default: localhost)")
 
 	opts := zap.Options{Development: true}
@@ -65,7 +62,7 @@ func main() {
 
 	server.AddReceivingMiddleware(utils.LoggingMiddleware(logger))
 
-	if err := tools.RegisterTools(logger, server, greenhouseAPIServer); err != nil {
+	if err := tools.RegisterTools(logger, server); err != nil {
 		log.Fatalf("failed to register tools: %v", err)
 	}
 

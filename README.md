@@ -17,9 +17,9 @@ It exposes Greenhouse resources and operations as MCP tools, enabling AI assista
 ## Value Propositions
 
 1. **Conversational operations** <br>
-   Interact with Greenhouse-managed clusters, plugins and plugin definitions through an AI assistant using natural language.
+   Interact with Greenhouse-managed clusters, plugins, catalogs and plugin definitions through an AI assistant using natural language.
 2. **Debugging assistance** <br>
-   Surface cluster and plugin state to help diagnose issues across a fleet of Kubernetes clusters.
+   Surface clusters, catalogs, plugindefinitions and plugins state to help diagnose issues.
 3. **Standard protocol** <br>
    Built on the [Model Context Protocol](https://modelcontextprotocol.io/), so it integrates with any MCP-compatible client.
 4. **Secure by design** <br>
@@ -36,8 +36,6 @@ make build
 # or run directly from source
 make run
 ```
-
-The server authenticates each request with the caller's bearer token via Kubernetes `TokenReview` + `SubjectAccessReview`, so access is scoped to what the caller is allowed to see in Greenhouse.
 
 ### Container image
 

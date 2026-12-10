@@ -177,7 +177,19 @@ func (d *clusterDebugger) build() clusterDebugReport {
 	return d.report
 }
 
-func (g *Greenhouse) getCluster(ctx context.Context, _ *mcp.CallToolRequest, args GetArgs) (*mcp.CallToolResult, any, error) {
+type GetClusterArgs struct {
+	Name          string `json:"name" jsonschema:"name of the cluster to retrieve"`
+	Namespace     string `json:"namespace" jsonschema:"namespace the cluster lives in (the Greenhouse organization)"`
+	WithDiscovery bool   `json:"withDiscovery,omitempty" jsonschema:"when true, include the list of CRDs/API groups available on the cluster; omitted by default as it is large"`
+}
+
+type ListClusterArgs struct {
+	Namespace     string `json:"namespace" jsonschema:"Greenhouse organization (namespace) to list clusters in"`
+	LabelSelector string `json:"labelSelector,omitempty" jsonschema:"optional label selector in key=value format, multiple pairs comma-separated (e.g. env=prod,team=infra)"`
+	WithDiscovery bool   `json:"withDiscovery,omitempty" jsonschema:"when true, include the list of CRDs/API groups available on each cluster; omitted by default"`
+}
+
+func (g *Greenhouse) getCluster(ctx context.Context, _ *mcp.CallToolRequest, args GetClusterArgs) (*mcp.CallToolResult, any, error) {
 	cluster := &greenhousev1alpha1.Cluster{}
 	key := client.ObjectKey{Name: args.Name, Namespace: args.Namespace}
 	if err := g.Get(ctx, key, cluster); err != nil {
@@ -187,6 +199,9 @@ func (g *Greenhouse) getCluster(ctx context.Context, _ *mcp.CallToolRequest, arg
 
 	cluster.SetManagedFields(nil)
 	utils.CleanAnnotations(cluster)
+	if !args.WithDiscovery {
+		cluster.Status.DiscoveryCache = nil
+	}
 
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{
@@ -195,8 +210,8 @@ func (g *Greenhouse) getCluster(ctx context.Context, _ *mcp.CallToolRequest, arg
 	}, nil, nil
 }
 
-func (g *Greenhouse) listClusters(ctx context.Context, _ *mcp.CallToolRequest, args ListArgs) (*mcp.CallToolResult, any, error) {
-	opts, err := listOptions(args)
+func (g *Greenhouse) listClusters(ctx context.Context, _ *mcp.CallToolRequest, args ListClusterArgs) (*mcp.CallToolResult, any, error) {
+	opts, err := listOptions(ListArgs{Namespace: args.Namespace, LabelSelector: args.LabelSelector})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -210,6 +225,9 @@ func (g *Greenhouse) listClusters(ctx context.Context, _ *mcp.CallToolRequest, a
 	for i := range list.Items {
 		list.Items[i].SetManagedFields(nil)
 		utils.CleanAnnotations(&list.Items[i])
+		if !args.WithDiscovery {
+			list.Items[i].Status.DiscoveryCache = nil
+		}
 	}
 
 	items := list.Items

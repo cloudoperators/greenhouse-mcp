@@ -15,6 +15,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 	make action-build CGO_ENABLED=${CGO_ENABLED} GOOS=${TARGETOS} GOARCH=${TARGETARCH} VERSION=${VERSION} GIT_COMMIT=${GIT_COMMIT}
 
 FROM alpine:3.23.3
+RUN apk add --no-cache bash coreutils
 WORKDIR /
 COPY --from=builder /workspace/bin/* .
 USER 65534:65534

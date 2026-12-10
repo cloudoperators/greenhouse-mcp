@@ -10,6 +10,10 @@ import (
 	"strings"
 
 	"github.com/cloudoperators/greenhouse/pkg/lifecycle"
+	helmv2 "github.com/fluxcd/helm-controller/api/v2"
+	kustomizev1 "github.com/fluxcd/kustomize-controller/api/v1"
+	sourcev1 "github.com/fluxcd/source-controller/api/v1"
+	sourcev2 "github.com/fluxcd/source-watcher/api/v2/v1beta1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -18,6 +22,17 @@ const (
 	CatalogKind = "Catalog"
 	ClusterKind = "Cluster"
 )
+
+// NewFluxObjectByKind maps a flux resource kind to a constructor for its typed object.
+var NewFluxObjectByKind = map[string]func() lifecycle.CatalogObject{
+	sourcev1.GitRepositoryKind:     func() lifecycle.CatalogObject { return &sourcev1.GitRepository{} },
+	sourcev1.ExternalArtifactKind:  func() lifecycle.CatalogObject { return &sourcev1.ExternalArtifact{} },
+	sourcev1.HelmRepositoryKind:    func() lifecycle.CatalogObject { return &sourcev1.HelmRepository{} },
+	sourcev1.HelmChartKind:         func() lifecycle.CatalogObject { return &sourcev1.HelmChart{} },
+	sourcev2.ArtifactGeneratorKind: func() lifecycle.CatalogObject { return &sourcev2.ArtifactGenerator{} },
+	kustomizev1.KustomizationKind:  func() lifecycle.CatalogObject { return &kustomizev1.Kustomization{} },
+	helmv2.HelmReleaseKind:         func() lifecycle.CatalogObject { return &helmv2.HelmRelease{} },
+}
 
 const (
 	EventInvolvedObjectName = "involvedObject.name"

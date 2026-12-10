@@ -19,6 +19,7 @@ import (
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
+	"k8s.io/client-go/discovery"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
@@ -40,11 +41,6 @@ func init() {
 	utilruntime.Must(kustomizev1.AddToScheme(scheme))
 }
 
-// Scheme returns the runtime scheme used by the client.
-func Scheme() *runtime.Scheme {
-	return scheme
-}
-
 // Client is the shared Kubernetes client wired with the logger and the set of
 // Greenhouse resource kinds discovered from the scheme at construction time.
 type Client struct {
@@ -56,8 +52,8 @@ type Client struct {
 // New builds a single Kubernetes client from the in-cluster config, falling
 // back to the local kubeconfig for development, and populates the known
 // Greenhouse kinds from the scheme.
-func New(log logr.Logger, apiServer string) (*Client, error) {
-	cfg, err := restConfig(log, apiServer)
+func New(log logr.Logger) (*Client, error) {
+	cfg, err := restConfig(log)
 	if err != nil {
 		log.Error(err, "failed to build REST config")
 		return nil, err
@@ -68,6 +64,19 @@ func New(log logr.Logger, apiServer string) (*Client, error) {
 		log.Error(err, "failed to create k8s client")
 		return nil, err
 	}
+
+	discoveryClient, err := discovery.NewDiscoveryClientForConfig(cfg)
+	if err != nil {
+		log.Error(err, "failed to create discovery client", "apiServer", cfg.Host)
+		return nil, err
+	}
+
+	version, err := discoveryClient.ServerVersion()
+	if err != nil {
+		log.Error(err, "failed to connect, unable to get cluster version", "apiServer", cfg.Host)
+		return nil, err
+	}
+	log.Info("connected to cluster", "apiServer", cfg.Host, "kubernetesVersion", version.GitVersion)
 
 	return &Client{
 		Client: c,
@@ -120,22 +129,18 @@ func discoverGreenhouseKinds(s *runtime.Scheme) map[string]struct{} {
 	return kinds
 }
 
-func restConfig(log logr.Logger, apiServer string) (*rest.Config, error) {
-	cfg, err := rest.InClusterConfig()
+func restConfig(log logr.Logger) (*rest.Config, error) {
+	loadingRules := clientcmd.NewDefaultClientConfigLoadingRules()
+	cfg, err := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(loadingRules, &clientcmd.ConfigOverrides{}).ClientConfig()
 	if err == nil {
-		log.V(2).Info("in-cluster config detected, overriding host with greenhouse settings")
-		cfg.Host = apiServer
+		log.V(2).Info("using kubeconfig", "precedence", loadingRules.Precedence)
 		return cfg, nil
 	}
 
-	log.V(2).Info("in-cluster config not available, falling back to kubeconfig", "reason", err)
-	loadingRules := clientcmd.NewDefaultClientConfigLoadingRules()
-	configOverrides := &clientcmd.ConfigOverrides{}
-	kubeConfig := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(loadingRules, configOverrides)
-
-	cfg, err = kubeConfig.ClientConfig()
+	log.V(2).Info("no kubeconfig found, falling back to in-cluster config", "reason", err)
+	cfg, err = rest.InClusterConfig()
 	if err != nil {
-		log.Error(err, "failed to load kubeconfig")
+		log.Error(err, "failed to build in-cluster config")
 		return nil, err
 	}
 	return cfg, nil

@@ -18,8 +18,8 @@ type Greenhouse struct {
 }
 
 // NewGreenhouse builds the shared client via klient and wraps it.
-func NewGreenhouse(log logr.Logger, apiServer string) (*Greenhouse, error) {
-	c, err := klient.New(log, apiServer)
+func NewGreenhouse(log logr.Logger) (*Greenhouse, error) {
+	c, err := klient.New(log)
 	if err != nil {
 		return nil, err
 	}

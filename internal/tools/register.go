@@ -10,8 +10,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func RegisterTools(log logr.Logger, server *mcp.Server, apiServer string) error {
-	greenhouse, err := NewGreenhouse(log, apiServer)
+func RegisterTools(log logr.Logger, server *mcp.Server) error {
+	greenhouse, err := NewGreenhouse(log)
 	if err != nil {
 		return fmt.Errorf("initializing greenhouse client: %w", err)
 	}
@@ -30,5 +30,8 @@ func registerToolHandlers(server *mcp.Server, greenhouse *Greenhouse) {
 	mcp.AddTool(server, pluginDefinitionTool(), greenhouse.getPluginDefinition)
 	mcp.AddTool(server, listPluginDefinitionsTool(), greenhouse.listPluginDefinitions)
 	mcp.AddTool(server, debugPluginDefinitionTool(), greenhouse.debugPluginDefinition)
+	mcp.AddTool(server, pluginTool(), greenhouse.getPlugin)
+	mcp.AddTool(server, listPluginsTool(), greenhouse.listPlugins)
+	mcp.AddTool(server, debugPluginTool(), greenhouse.debugPlugin)
 	mcp.AddTool(server, schemaTool(), greenhouse.getSchema)
 }
